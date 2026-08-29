@@ -55,6 +55,38 @@ else
   echo "WARN: PRIVACY_PATTERNS が未設定。実名チェックは実行されていない。"
 fi
 
+# --- ⑥ コミットメタデータ走査 (2026-08-29追加・本人承認) ----------------------
+# 公開repoでは過去全履歴の author/committer メールも公開される。全ブランチ・全タグを走査する。
+# 許可するメール: *@users.noreply.github.com と noreply@github.com (GitHub web UI) のみ。
+# 宣言済み例外: 2026-07-28 init〜day1 の4コミット (実メール残存は本人認知済み・
+#   履歴書き換えは提出記録と検証可能性を壊すため非推奨と裁定済み=NOTE001_LAUNCH_PACK §5)。
+# この4件は同時に陽性対照でもある: 走査がこの4件を検出できないなら、検出器が壊れたか
+#   履歴が書き換わったかのどちらかなので exit 3 で止める。5件目が出たら新規混入で NG。
+LEGACY_SHAS="006ce1da0442afb05d264c3c6045d59f4d902fb5
+68b3d01df6d906fd605b7b9ef2f818ed08612bc4
+741f21a0f83ebbf34268ba54a4f02b9d55d77ed5
+d9d3c0b78a9569c326f4a46348a85b6b1bd84b29"
+TOTAL_COMMITS=$(git log --all --format='%H' 2>>"$ERR" | wc -l | tr -d ' ')
+META_BAD=$(git log --all --format='%H %ae %ce' 2>>"$ERR" | awk '{
+  ok1 = ($2 ~ /@users\.noreply\.github\.com$/ || $2 == "noreply@github.com");
+  ok2 = ($3 ~ /@users\.noreply\.github\.com$/ || $3 == "noreply@github.com");
+  if (!(ok1 && ok2)) print }')
+FOUND_SHAS=$(echo "$META_BAD" | awk 'NF{print $1}' | sort)
+MISSING_LEGACY=$(comm -23 <(echo "$LEGACY_SHAS" | sort) <(echo "$FOUND_SHAS"))
+NEW_LEAKS=$(comm -13 <(echo "$LEGACY_SHAS" | sort) <(echo "$FOUND_SHAS"))
+if [ -n "$MISSING_LEGACY" ]; then
+  echo "FATAL: コミットメタデータの陽性対照が失敗した (宣言済み4件のうち検出できないSHAがある)。"
+  echo "検出器の故障か履歴の書き換えを疑う:"; echo "$MISSING_LEGACY"
+  rm -f "$ERR"; exit 3
+fi
+if [ -n "$NEW_LEAKS" ]; then
+  echo "NG: 宣言済み例外4件以外に、許可外メールのコミットが存在する (新規混入):"
+  echo "$META_BAD" | grep -F -f <(echo "$NEW_LEAKS")
+  NG=1
+else
+  echo "コミットメタデータ: 全${TOTAL_COMMITS}コミット中、許可外メールは宣言済み例外4件のみ (陽性対照4/4検出)"
+fi
+
 # --- ⑤ grep できない媒体を「検査済み」に見せない ------------------------------
 MEDIA=$(find . -path ./.git -prune -o -type f \
         \( -name '*.mp4' -o -name '*.mov' -o -name '*.png' -o -name '*.jpg' \
