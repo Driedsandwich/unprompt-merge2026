@@ -125,7 +125,7 @@ function openModal(act,id){
   else if(act==="raw"){ body.innerHTML=col("raw",id); }
   else { body.innerHTML=col("cmp",id); }
   document.getElementById("mtitle").textContent=p.nm;
-  document.getElementById("mnote").textContent=act==="both"?"左=一文だけ / 右=指示書。✕か外側クリックで戻る":"✕か外側クリックで戻る";
+  document.getElementById("mnote").textContent=act==="both"?(matchMedia("(max-width:820px)").matches?"上=一文だけ / 下=指示書":"左=一文だけ / 右=指示書")+"。✕か外側クリックで戻る":"✕か外側クリックで戻る";
   document.body.classList.add("open");
   history.replaceState(null,"","#"+(act==="both"?"pair-":act+"-")+id);
 }
