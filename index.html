@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Unprompt — 実生成ギャラリー</title>
 <style>
-:root{--paper:#FAF9F5;--grid:rgba(199,62,46,.05);--shu:#C73E2E;--ai:#2B3A67;--nezu:#8A8F98;--ink:#2A2C30;--thin:rgba(43,58,103,.25)}
+:root{--paper:#FAF9F5;--grid:rgba(199,62,46,.05);--shu:#C73E2E;--ai:#2B3A67;--nezu:#5F646D;--ink:#2A2C30;--thin:rgba(43,58,103,.25)}
 *{margin:0;padding:0;box-sizing:border-box}
 body{font-family:"Hiragino Kaku Gothic ProN",sans-serif;color:var(--ink);
  background:linear-gradient(var(--grid) 1px,transparent 1px),linear-gradient(90deg,var(--grid) 1px,transparent 1px),var(--paper);
@@ -28,6 +28,8 @@ h2{font-family:"Hiragino Mincho ProN",serif;font-size:22px;margin:0 0 6px;border
 .pair .nm::after{content:"並べて見る";font-size:10.5px;font-weight:400;color:#fff;background:var(--shu);padding:2px 8px}
 .pair .ds{font-size:12px;color:var(--nezu);margin:2px 0 10px}
 .pair button{font-family:inherit;font-size:12.5px;border:1px solid var(--thin);background:#fff;padding:5px 12px;margin-right:6px;cursor:pointer}
+.pair button.nm{font-size:14.5px;border:0;background:none;padding:0;margin-right:0;color:inherit;text-align:left}
+.pair button.nm:hover{color:var(--shu);opacity:1}
 .pair button.raw{color:var(--shu)}
 .pair button.cmp{color:#fff;background:var(--ai);border-color:var(--ai)}
 .pair button:hover{opacity:.82}
@@ -56,8 +58,8 @@ body.open #modal{display:flex}
 </style>
 </head>
 <body>
-<div class="wrap">
-  <div class="wm"><span class="un">Un</span><span class="pr">prompt</span></div>
+<main class="wrap">
+  <h1 class="wm"><span class="un">Un</span><span class="pr">prompt</span></h1>
   <div class="role">INTENT COMPILER — 実生成ギャラリー</div>
   <div class="tag">AIは、<b>あなたの成果物</b>を一文字も書かない。あなたの意図だけを、書かせる。<br>ここにあるのは、Unprompt の指示書で実際に作らせた成果物の並置比較です。</div>
 
@@ -81,7 +83,7 @@ body.open #modal{display:flex}
   </div>
 
   <div class="foot">MERGE 2026 AI Designathon 提出作品 / 旧称・コードネーム: GYAKUMON(docs/DISCLOSURE.md #19)。<br>このギャラリーの成果物はすべて事前生成の実物(生成条件・プロンプト・機械照合は各ページとリポジトリの EVIDENCE/ に記録)。</div>
-</div>
+</main>
 
 <div id="scrim"></div>
 <div id="modal" role="dialog" aria-modal="true" aria-labelledby="mtitle">
@@ -106,10 +108,10 @@ var byId={}; PAIRS.forEach(function(p){byId[p.id]=p});
 var box=document.getElementById("pairs");
 PAIRS.forEach(function(p){
   var d=document.createElement("div"); d.className="pair";
-  d.innerHTML='<div class="nm" data-act="both" data-id="'+p.id+'" role="button" tabindex="0">'+p.nm+'</div>'+
+  d.innerHTML='<button type="button" class="nm" data-act="both" data-id="'+p.id+'">'+p.nm+'</button>'+
     '<div class="ds">'+p.ds+'</div>'+
-    '<button class="raw" data-act="raw" data-id="'+p.id+'">一文だけ</button>'+
-    '<button class="cmp" data-act="cmp" data-id="'+p.id+'">指示書で</button>';
+    '<button class="raw" data-act="raw" data-id="'+p.id+'" aria-label="一文だけ: '+p.nm+'">一文だけ</button>'+
+    '<button class="cmp" data-act="cmp" data-id="'+p.id+'" aria-label="指示書で: '+p.nm+'">指示書で</button>';
   box.appendChild(d);
 });
 function col(kind,id){
@@ -118,21 +120,30 @@ function col(kind,id){
   return '<div class="col"><div class="ch '+kind+'">'+lab+'</div>'+
     '<iframe loading="lazy" src="app/compare/'+id+'/'+f+'.html" title="'+lab+'"></iframe></div>';
 }
+var wrap=document.querySelector(".wrap"), opener=null;
 function openModal(act,id){
   var p=byId[id]; if(!p) return;
+  opener=document.activeElement;
   var body=document.getElementById("mbody");
   if(act==="both"){ body.innerHTML=col("raw",id)+col("cmp",id); }
   else if(act==="raw"){ body.innerHTML=col("raw",id); }
   else { body.innerHTML=col("cmp",id); }
   document.getElementById("mtitle").textContent=p.nm;
-  document.getElementById("mnote").textContent=act==="both"?(matchMedia("(max-width:820px)").matches?"上=一文だけ / 下=指示書":"左=一文だけ / 右=指示書")+"。✕か外側クリックで戻る":"✕か外側クリックで戻る";
+  document.getElementById("mnote").textContent=act==="both"?(matchMedia("(max-width:820px)").matches?"上=一文だけ / 下=指示書":"左=一文だけ / 右=指示書")+"。✕・Esc・外側クリックで戻る":"✕・Esc・外側クリックで戻る";
   document.body.classList.add("open");
+  // キーボードと読み上げの今いる所を小窓へ移し、開いている間は後ろを止める
+  wrap.inert=true;
+  document.getElementById("mclose").focus();
   history.replaceState(null,"","#"+(act==="both"?"pair-":act+"-")+id);
 }
 function closeModal(){
+  if(!document.body.classList.contains("open")) return;
   document.body.classList.remove("open");
+  wrap.inert=false;
   document.getElementById("mbody").innerHTML="";
   history.replaceState(null,"",location.pathname);
+  var back=opener&&opener.isConnected&&opener!==document.body?opener:document.querySelector(".pair button");
+  opener=null; back.focus();
 }
 document.addEventListener("click",function(e){
   var t=e.target.closest("[data-act]");
@@ -141,10 +152,6 @@ document.addEventListener("click",function(e){
 });
 document.getElementById("mclose").addEventListener("click",closeModal);
 document.addEventListener("keydown",function(e){ if(e.key==="Escape") closeModal(); });
-document.addEventListener("keydown",function(e){
-  var t=e.target.closest&&e.target.closest('[role="button"][data-act]');
-  if(t&&(e.key==="Enter"||e.key===" ")){ e.preventDefault(); openModal(t.getAttribute("data-act"),t.getAttribute("data-id")); }
-});
 // 深リンク: #pair-lp-warm / #raw-lp-warm / #cmp-lp-warm
 var m=/^#(pair|raw|cmp)-(.+)$/.exec(location.hash);
 if(m){ openModal(m[1]==="pair"?"both":m[1],m[2]); }
